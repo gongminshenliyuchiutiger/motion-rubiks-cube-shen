@@ -26,7 +26,8 @@
   const appState = {
     cubeState: Engine.createSolvedState(),
     scannedFaces: new Set(),
-    faceLabs: {},          // 記錄各面 9 格原始 Lab，供全域防色偏平衡使用
+    faceLabs: {},          // 記錄各面 9 格原始 Lab
+    faceRgbs: {},          // 記錄各面 9 格原始中位數 RGB（供學會紅橘後回溯重分類與全域校色）
     targetScanFace: 'F',
     selectedPaintColor: 'F',
     selectedCalibColor: 'F',
@@ -62,13 +63,14 @@
       'camera-video', 'camera-overlay', 'camera-placeholder',
       'btn-start-camera', 'btn-start-virtual',
       'stage-floating-top', 'stage-mode-label', 'virtual-badge',
-      'btn-toggle-cam', 'btn-capture-face', 'btn-virtual-toggle',
+      'btn-toggle-cam', 'btn-capture-face', 'btn-virtual-toggle', 'btn-clear-all',
       'btn-virtual-action', 'btn-virtual-action-text',
       'btn-switch-cam', 'btn-mirror-toggle', 'btn-autolock-toggle',
       'btn-motion-advance-toggle', 'btn-calibrate-toggle', 'range-box-scale',
       'calibration-drawer', 'calib-color-grid', 'btn-calib-reset',
-      'btn-calib-sample', 'btn-calib-done',
+      'btn-calib-sample', 'btn-calib-done', 'smart-calib-status',
       'instant-mini-grid', 'instant-face-tag', 'instant-pattern-name', 'instant-tip-text',
+      'instant-smart-pill', 'instant-smart-val',
       'cube-3d-canvas', 'btn-3d-front', 'btn-3d-back', 'btn-scramble-demo', 'btn-reset-cube',
       'cube-match-text',
       'step-counter-text', 'coach-empty', 'coach-empty-msg', 'btn-solve-now', 'btn-quick-demo-solve',
@@ -78,7 +80,7 @@
       'btn-step-prev', 'btn-step-replay', 'btn-step-autoplay', 'btn-step-next',
       'steps-timeline',
       'scan-count-text', 'face-scan-tabs', 'palette-swatches', 'cube-net-container',
-      'net-validation-msg', 'btn-optimize-colors', 'btn-net-solve',
+      'net-validation-msg', 'btn-clear-current-face', 'btn-net-clear', 'btn-optimize-colors', 'btn-net-solve',
       'tutorial-section', 'help-modal', 'btn-help-close', 'btn-help-ok', 'toast-container'
     ];
     ids.forEach((id) => {
@@ -157,8 +159,8 @@
       btn.dataset.color = f;
       btn.style.background = info.hex;
       btn.style.color = info.text;
-      btn.title = `選擇${info.colorName}畫筆`;
-      btn.textContent = info.short;
+      btn.title = `選擇${info.colorName}畫筆（點擊下方展開圖格子即可更正為${info.colorName}）`;
+      btn.innerHTML = `<span>${info.short}</span><span class="swatch-count" data-count-for="${f}">9</span>`;
       btn.addEventListener('click', () => {
         appState.selectedPaintColor = f;
         wrap.querySelectorAll('.swatch-btn').forEach((b) =>
@@ -167,6 +169,22 @@
         sound.playClick();
       });
       wrap.appendChild(btn);
+    });
+  }
+
+  /** 即時更新六色調色盤上的格數計數（每色 9 格綠字、過多紅底、不足橘底） */
+  function updatePaletteCounts() {
+    const counts = { U: 0, R: 0, F: 0, D: 0, L: 0, B: 0 };
+    for (let i = 0; i < 54; i++) {
+      const c = appState.cubeState[i];
+      if (counts[c] !== undefined) counts[c]++;
+    }
+    FACES.forEach((f) => {
+      const el = dom['palette-swatches'].querySelector(`[data-count-for="${f}"]`);
+      if (!el) return;
+      el.textContent = String(counts[f]);
+      el.classList.toggle('is-over', counts[f] > 9);
+      el.classList.toggle('is-under', counts[f] < 9);
     });
   }
 
@@ -201,6 +219,14 @@
     const wrap = dom['cube-net-container'];
     wrap.innerHTML = '';
 
+    // 先做一次合法性檢查，若有特定異常角塊/邊塊索引，直接閃爍標出方便秒改！
+    const validation = Engine.validateState(appState.cubeState);
+    const invalidIndices = new Set(
+      !validation.valid && validation.details && Array.isArray(validation.details.indices)
+        ? validation.details.indices
+        : []
+    );
+
     FACES.forEach((f, fIdx) => {
       const faceDiv = document.createElement('div');
       faceDiv.className = 'net-face' + (f === appState.targetScanFace ? ' is-active-scan' : '');
@@ -213,17 +239,26 @@
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'net-sticker' + (i === 4 ? ' is-center' : '');
+        btn.className =
+          'net-sticker' +
+          (i === 4 ? ' is-center' : '') +
+          (invalidIndices.has(flatIdx) ? ' is-invalid-piece' : '');
         btn.style.background = info.hex;
         btn.style.color = info.text;
         btn.textContent = i === 4 ? f : '';
         btn.title = i === 4
           ? `${FACE_INFO[f].name}中心塊（固定為${FACE_INFO[f].colorName}）`
-          : `點擊改為${FACE_INFO[appState.selectedPaintColor].colorName}`;
+          : `點擊改為${FACE_INFO[appState.selectedPaintColor].colorName}（若同色則自動切換下一色）`;
 
         if (i !== 4) {
           btn.addEventListener('click', () => {
-            appState.cubeState[flatIdx] = appState.selectedPaintColor;
+            // 若點擊的格子已經是所選畫筆色，則自動循環切換下一個顏色，點幾下就能快速修正！
+            let nextColor = appState.selectedPaintColor;
+            if (appState.cubeState[flatIdx] === nextColor) {
+              const curPos = FACES.indexOf(nextColor);
+              nextColor = FACES[(curPos + 1) % FACES.length];
+            }
+            appState.cubeState[flatIdx] = nextColor;
             appState.scannedFaces.add(f);
             clearSolutionState(false);
             cube3d.setState(appState.cubeState);
@@ -237,8 +272,9 @@
       wrap.appendChild(faceDiv);
     });
 
+    updatePaletteCounts();
     updateFaceTabsUI();
-    updateValidationHint();
+    updateValidationHint(validation);
   }
 
   function updateFaceTabsUI() {
@@ -264,9 +300,9 @@
     return appState.cubeState;
   }
 
-  function updateValidationHint() {
+  function updateValidationHint(precomputed) {
     const el = dom['net-validation-msg'];
-    const res = Engine.validateState(appState.cubeState);
+    const res = precomputed || Engine.validateState(appState.cubeState);
     if (res.valid) {
       if (Engine.isSolved(appState.cubeState)) {
         el.className = 'validation-status is-ok';
@@ -437,14 +473,78 @@
     }
   }
 
+  /** 以最新學會的六色模型與自動白平衡，回溯重新分類前面已掃描的面 */
+  function reclassifyScannedFaces() {
+    if (!vision) return;
+    let updatedFaces = 0;
+    appState.scannedFaces.forEach((f) => {
+      const rgbs9 = appState.faceRgbs[f];
+      if (!rgbs9 || rgbs9.length !== 9) return;
+      const reclass = vision.reclassifyGrid(rgbs9);
+      if (reclass) {
+        reclass[4] = f;
+        appState.cubeState = Engine.setFaceStickers(appState.cubeState, f, reclass);
+        updatedFaces++;
+      }
+    });
+    if (updatedFaces > 0) {
+      cube3d.setState(appState.cubeState);
+      renderCubeNet();
+      updateCubeSummary();
+    }
+  }
+
+  /** 更新全自動智慧色彩引擎學習狀態 UI */
+  function syncSmartCalibUI() {
+    if (!vision) return;
+    const st = vision.getSmartCalibStatus();
+    const wbTag = st.hasWhiteBalance ? '（自動白平衡已啟用）' : '';
+
+    if (dom['smart-calib-status']) {
+      if (st.learnedCount >= 6) {
+        dom['smart-calib-status'].className = 'smart-vision-banner is-ready';
+        dom['smart-calib-status'].innerHTML =
+          '<i class="fa-solid fa-circle-check"></i><span>已完成全 6 色光學自學習與自動白平衡！任何燈光下皆可精準識別。</span>';
+      } else {
+        dom['smart-calib-status'].className = 'smart-vision-banner';
+        dom['smart-calib-status'].innerHTML =
+          `<i class="fa-solid fa-microchip"></i><span>全自動智慧學習中：已記住 ${st.learnedCount}/6 面真實光學色${wbTag}，掃齊 6 面後自動全域分色並糾錯！</span>`;
+      }
+    }
+
+    if (dom['instant-smart-pill'] && dom['instant-smart-val']) {
+      dom['instant-smart-pill'].classList.toggle('is-ready', st.learnedCount >= 6);
+      dom['instant-smart-val'].textContent =
+        st.learnedCount >= 6
+          ? '智慧 6 色已鎖定'
+          : st.learnedCount > 0
+            ? `智慧學習 ${st.learnedCount}/6 色`
+            : '智慧全色引擎待命';
+    }
+  }
+
   /** 當某一面被自動鎖定或手動鎖定時執行 */
-  function handleFaceCaptured(face, colors9, labs9) {
+  function handleFaceCaptured(face, colors9, labs9, rgbs9) {
     const fixed9 = colors9.slice();
     fixed9[4] = face; // 確保中心塊對應正確面
 
     appState.cubeState = Engine.setFaceStickers(appState.cubeState, face, fixed9);
     appState.faceLabs[face] = labs9;
     appState.scannedFaces.add(face);
+
+    if (rgbs9 && rgbs9.length === 9) {
+      appState.faceRgbs[face] = rgbs9;
+      if (!appState.virtualMode && vision) {
+        // 自動學習此面真實中心色（若為白面會自動觸發全域自動白平衡！）
+        vision.learnFaceColor(face, rgbs9[4], true);
+        vision.setScannedCenterRecords(appState.faceRgbs);
+        syncSmartCalibUI();
+        // 每學會一個新面，立刻回溯重算前面掃描過的面，讓色塊越掃越準！
+        if (appState.scannedFaces.size >= 2) {
+          reclassifyScannedFaces();
+        }
+      }
+    }
 
     cube3d.setState(appState.cubeState);
     sound.playScanLock();
@@ -464,18 +564,24 @@
       const nextInfo = FACE_INFO[nextFace];
       sound.speak(`已鎖定${info.colorName}面，下一面請掃描${nextInfo.colorName}中心`);
     } else {
-      // 六面皆已掃描完成 -> 自動啟動全域 54 格平衡校色並馬上解算！
-      if (Object.keys(appState.faceLabs).length === 6) {
-        const optimized = window.VisionEngine.optimizeFullCubeColors(appState.faceLabs, appState.cubeState);
-        if (Engine.validateState(optimized).valid) {
-          appState.cubeState = optimized;
+      // 六面皆已掃描完成 -> 啟動「自動白平衡 + CIEDE2000 全域最佳流 + 魔方物理守恆自動糾錯」!
+      let repairMsg = '';
+      if (Object.keys(appState.faceRgbs).length === 6 || Object.keys(appState.faceLabs).length === 6) {
+        const smartRes = window.VisionEngine.smartResolveFullCube(
+          appState.faceRgbs,
+          appState.faceLabs,
+          appState.cubeState
+        );
+        appState.cubeState = smartRes.state;
+        if (smartRes.repairedCount > 0) {
+          repairMsg = `（並透過物理守恆自動糾正了 ${smartRes.repairedCount} 格光影誤差）`;
         }
       }
       cube3d.setState(appState.cubeState);
       renderCubeNet();
       updateCubeSummary();
       updateWorkflowSteps();
-      showToast('六面全部掃描完成！正在計算最佳指引步驟...', 'success');
+      showToast(`六面掃描完成！已完成全域智慧分色${repairMsg}`, 'success');
       runSolveAndStartGuide();
     }
   }
@@ -529,7 +635,7 @@
       dom['coach-empty'].hidden = false;
       dom['coach-active'].hidden = true;
       dom['coach-empty-msg'].textContent = res.error;
-      if (mascot) mascot.say('偵測到色塊組合有微小偏差！可以點一下「自動校色」或點擊展開圖修正紅橘/白黃喔！');
+      if (mascot) mascot.say('偵測到色塊組合有微小偏差！可以點一下「智慧自動糾錯」，或點擊展開圖閃爍的格子直接修正喔！');
       return;
     }
 
@@ -729,6 +835,54 @@
     }
   }
 
+  /** 一鍵清除全部六面掃描、色塊與解法步驟，回到初始掃描狀態 */
+  function clearAllScanAndReset() {
+    sound.playClick();
+    stopAutoPlay();
+    cube3d.stopSequence();
+    appState.cubeState = Engine.createSolvedState();
+    appState.scannedFaces.clear();
+    appState.faceLabs = {};
+    appState.faceRgbs = {};
+    appState.targetScanFace = 'F';
+    clearSolutionState(true);
+    cube3d.setState(appState.cubeState);
+    if (appState.virtualMode && vision) {
+      vision.setVirtualFaceStickers(Engine.getFaceStickers(appState.virtualCubeState, 'F'));
+    }
+    if (vision) {
+      vision.setScannedCenterRecords({});
+      vision.resetStability();
+    }
+    renderCubeNet();
+    updateCubeSummary();
+    showToast('已一鍵清除全部掃描紀錄與步驟，請從前面（綠中心）重新掃描！', 'info');
+    if (mascot) mascot.say('已經幫你全部清空歸零囉！現在可以重新把綠色中心面拿到鏡頭前掃描！');
+  }
+
+  /** 清除目前選中的單一面並立刻重掃 */
+  function clearCurrentTargetFace() {
+    const f = appState.targetScanFace;
+    const info = FACE_INFO[f];
+    sound.playClick();
+    appState.scannedFaces.delete(f);
+    delete appState.faceLabs[f];
+    delete appState.faceRgbs[f];
+    // 將該面先重設為純中心色，方便辨識出尚未重掃
+    const resetFace9 = new Array(9).fill(f);
+    appState.cubeState = Engine.setFaceStickers(appState.cubeState, f, resetFace9);
+    clearSolutionState(true);
+    cube3d.setState(appState.cubeState);
+    if (vision) {
+      vision.setScannedCenterRecords(appState.faceRgbs);
+      vision.resetStability();
+    }
+    renderCubeNet();
+    updateCubeSummary();
+    showToast(`已清除【${info.name}（${info.colorName}）】資料，請重新對準該面掃描！`, 'info');
+    sound.speak(`請重新掃描${info.colorName}中心面`);
+  }
+
   /** 一鍵產生隨機打亂魔方範例並立即解算指引 */
   function loadScrambledDemo() {
     const scramble = Engine.generateScramble(14);
@@ -822,10 +976,12 @@
       }
       if (vision.mode === 'calibrate') {
         vision.calibrateColorNow(appState.selectedCalibColor);
+        syncSmartCalibUI();
+        reclassifyScannedFaces();
         sound.playScanLock();
-        showToast(`已取樣【${FACE_INFO[appState.selectedCalibColor].colorName}】為目前燈光基準！`, 'success');
+        showToast(`已輔助記錄【${FACE_INFO[appState.selectedCalibColor].colorName}】於目前光源下的特徵！`, 'success');
       } else {
-        handleFaceCaptured(appState.targetScanFace, cap.colors9, cap.labs9);
+        handleFaceCaptured(appState.targetScanFace, cap.colors9, cap.labs9, cap.rgbs9);
       }
     });
 
@@ -895,19 +1051,23 @@
 
     dom['btn-calib-sample'].addEventListener('click', () => {
       if (!appState.cameraActive) {
-        showToast('請先啟動鏡頭再進行光線取樣校準', 'warning');
+        showToast('請先啟動鏡頭再進行取樣', 'warning');
         return;
       }
       if (vision.calibrateColorNow(appState.selectedCalibColor)) {
+        syncSmartCalibUI();
+        reclassifyScannedFaces();
         sound.playScanLock();
-        showToast(`已成功校準【${FACE_INFO[appState.selectedCalibColor].colorName}】於目前光源下的色彩！`, 'success');
+        showToast(`已更新【${FACE_INFO[appState.selectedCalibColor].colorName}】的本機光學記憶！`, 'success');
       }
     });
 
     dom['btn-calib-reset'].addEventListener('click', () => {
       vision.resetCalibration();
+      syncSmartCalibUI();
+      reclassifyScannedFaces();
       sound.playClick();
-      showToast('已恢復預設標準六色色表', 'info');
+      showToast('已清除本機色彩學習記憶，恢復預設基準', 'info');
     });
 
     dom['btn-calib-done'].addEventListener('click', () => {
@@ -930,18 +1090,10 @@
       sound.playClick();
       loadScrambledDemo();
     });
-    dom['btn-reset-cube'].addEventListener('click', () => {
-      sound.playClick();
-      appState.cubeState = Engine.createSolvedState();
-      appState.scannedFaces.clear();
-      appState.faceLabs = {};
-      appState.targetScanFace = 'F';
-      clearSolutionState(true);
-      cube3d.setState(appState.cubeState);
-      renderCubeNet();
-      updateCubeSummary();
-      showToast('已重置魔方與掃描進度', 'info');
-    });
+    dom['btn-reset-cube'].addEventListener('click', clearAllScanAndReset);
+    dom['btn-clear-all'].addEventListener('click', clearAllScanAndReset);
+    dom['btn-net-clear'].addEventListener('click', clearAllScanAndReset);
+    dom['btn-clear-current-face'].addEventListener('click', clearCurrentTargetFace);
 
     // 解算與步驟控制
     dom['btn-solve-now'].addEventListener('click', runSolveAndStartGuide);
@@ -964,19 +1116,29 @@
       advanceOneStep(false);
     });
 
-    // 自動全域校色
+    // 智慧自動全域分色與物理守恆糾錯
     dom['btn-optimize-colors'].addEventListener('click', () => {
-      if (Object.keys(appState.faceLabs).length < 6) {
-        showToast('需先透過鏡頭掃描完整 6 個面，才能進行全域中心塊平衡校色！', 'warning');
+      if (Object.keys(appState.faceRgbs).length < 6 && Object.keys(appState.faceLabs).length < 6) {
+        showToast('需先透過鏡頭掃描完整 6 個面，系統才能執行全域智慧分色與物理糾錯！', 'warning');
         return;
       }
-      const optimized = window.VisionEngine.optimizeFullCubeColors(appState.faceLabs, appState.cubeState);
-      appState.cubeState = optimized;
-      cube3d.setState(optimized);
+      const smartRes = window.VisionEngine.smartResolveFullCube(
+        appState.faceRgbs,
+        appState.faceLabs,
+        appState.cubeState
+      );
+      appState.cubeState = smartRes.state;
+      cube3d.setState(smartRes.state);
       renderCubeNet();
       updateCubeSummary();
       sound.playScanLock();
-      showToast('已依六面中心塊光源完成全域 54 格自動校色！', 'success');
+      if (smartRes.repairedCount > 0) {
+        showToast(`智慧引擎已完成全域分色，並透過物理守恆自動修復 ${smartRes.repairedCount} 格誤判！`, 'success');
+      } else if (smartRes.valid) {
+        showToast('智慧引擎已完成自動白平衡與 CIEDE2000 全域分色，54 格 100% 合法！', 'success');
+      } else {
+        showToast('已完成全域平衡分色，若仍有少數閃爍格可點擊展開圖快速微調！', 'warning');
+      }
     });
 
     // 符號速查卡：點擊於 3D 魔方演示該單步
@@ -1065,7 +1227,7 @@
     vision = new window.VisionEngine(dom['camera-video'], dom['camera-overlay'], {
       onFrame: handleVisionFrame,
       onFaceAutoLocked: (payload) => {
-        handleFaceCaptured(payload.face, payload.colors9, payload.labs9);
+        handleFaceCaptured(payload.face, payload.colors9, payload.labs9, payload.rgbs9);
       },
       onStepDetected: () => {
         advanceOneStep(true);
@@ -1076,6 +1238,7 @@
     initFaceScanTabs();
     initPaletteSwatches();
     initCalibrationGrid();
+    syncSmartCalibUI();
     renderCubeNet();
     updateCubeSummary();
     updateWorkflowSteps();

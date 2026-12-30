@@ -195,6 +195,10 @@
               <i class="fa-solid fa-vr-cardboard"></i>
               <span>虛擬體驗</span>
             </button>
+            <button type="button" class="btn btn-ghost btn-clear-accent" id="btn-clear-all" title="一鍵清除所有已掃描紀錄與步驟，重新開始">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>一鍵清除</span>
+            </button>
             <button type="button" class="btn btn-ghost" id="btn-virtual-action" hidden>
               <i class="fa-solid fa-hand-pointer"></i>
               <span id="btn-virtual-action-text">模擬轉動此步</span>
@@ -218,9 +222,9 @@
               <i class="fa-solid fa-hand-sparkles"></i>
               <span>體感自動下一步</span>
             </button>
-            <button type="button" class="tool-chip" id="btn-calibrate-toggle" title="針對目前室內燈光校準六色">
-              <i class="fa-solid fa-eye-dropper"></i>
-              <span>光線校準</span>
+            <button type="button" class="tool-chip" id="btn-calibrate-toggle" title="檢視智慧色彩學習狀態或手動輔助校準燈光">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>智慧校色</span>
             </button>
             <label class="slider-chip" for="range-box-scale" title="調整鏡頭 3x3 掃描框大小">
               <i class="fa-solid fa-expand"></i>
@@ -229,27 +233,38 @@
           </div>
         </div>
 
-        <!-- 光線六色快速校準面板（點擊光線校準展開） -->
+        <!-- 全自動智慧色彩狀態與選用輔助校準面板 -->
         <div class="calibration-drawer" id="calibration-drawer" hidden>
           <div class="drawer-header">
             <div>
-              <h4><i class="fa-solid fa-eye-dropper"></i> 室內光線六色校準精靈</h4>
-              <p>先選擇一個顏色，將魔方對應顏色的中心塊對準鏡頭「正中央格」，按下「取樣」即可精準適配當前燈光！</p>
+              <h4><i class="fa-solid fa-brain"></i> 全自動智慧色彩判斷引擎</h4>
+              <p>無須手動調整！只要依序掃描六個面，系統即自動完成白平衡、各面曝光對齊、CIEDE2000 全域分色與魔方物理守恆自動糾錯。</p>
             </div>
             <button type="button" class="btn btn-sm btn-ghost" id="btn-calib-reset">
               <i class="fa-solid fa-rotate-left"></i>
-              <span>恢復預設色表</span>
+              <span>清除學習記憶</span>
             </button>
+          </div>
+
+          <div class="smart-vision-banner" id="smart-calib-status">
+            <i class="fa-solid fa-microchip"></i>
+            <span>系統已啟用全自動六色學習（目前已記住 0/6 面中心光學特徵）</span>
+          </div>
+
+          <!-- 選用：極端非標準配色魔方之單色輔助取樣 -->
+          <div class="calib-sub-label">
+            <i class="fa-solid fa-eye-dropper"></i>
+            <span>選用輔助（非標準特殊魔方才需手動點選取樣）：</span>
           </div>
           <div class="calib-color-grid" id="calib-color-grid"></div>
           <div class="calib-actions">
             <button type="button" class="btn btn-warning btn-sm" id="btn-calib-sample">
               <i class="fa-solid fa-bullseye"></i>
-              <span>取樣中央格為此色</span>
+              <span>取樣中央格為所選色</span>
             </button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-calib-done">
               <i class="fa-solid fa-check"></i>
-              <span>完成校準</span>
+              <span>收合面板</span>
             </button>
           </div>
         </div>
@@ -266,6 +281,10 @@
                 等待辨識畫面
               </span>
               <span class="instant-pattern" id="instant-pattern-name">請開啟鏡頭或虛擬體驗</span>
+              <span class="instant-smart-pill" id="instant-smart-pill">
+                <i class="fa-solid fa-brain"></i>
+                <span id="instant-smart-val">智慧全色引擎待命</span>
+              </span>
             </div>
             <p class="instant-tip" id="instant-tip-text">
               將魔方任意一面置於 3×3 掃描框中央，系統會即時顯示色塊、辨識圖案（如十字、小魚、拐角），並依序引導你完成六面掃描與還原！
@@ -418,9 +437,11 @@
             <!-- JS 動態生成 6 個面的掃描鈕 -->
           </div>
 
-          <!-- 手動塗色調色盤（防光偏反光一鍵微調） -->
+          <!-- 手動塗色調色盤（附每色即時數量統計，應各為 9 格） -->
           <div class="palette-bar">
-            <span class="palette-label"><i class="fa-solid fa-paintbrush"></i> 點選顏色修正展開圖：</span>
+            <div class="palette-head-row">
+              <span class="palette-label"><i class="fa-solid fa-paintbrush"></i> 選色後點擊下方任一格即可更正（每色應為 9 格）</span>
+            </div>
             <div class="palette-swatches" id="palette-swatches"></div>
           </div>
 
@@ -431,12 +452,20 @@
           <div class="net-footer">
             <div class="validation-status" id="net-validation-msg">
               <i class="fa-solid fa-circle-info"></i>
-              <span>點擊上方任一面進行鏡頭掃描，或直接塗色修改貼紙</span>
+              <span>點擊上方任一面進行鏡頭掃描，或直接點格子修正辨識錯誤</span>
             </div>
             <div class="net-actions">
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-optimize-colors" title="根據六面中心塊自動平衡校正 54 格色偏">
-                <i class="fa-solid fa-sliders"></i>
-                <span>自動校色</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-current-face" title="清除目前選中這一面並立即重掃">
+                <i class="fa-solid fa-eraser"></i>
+                <span>重掃此面</span>
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-net-clear" title="一鍵清除全部六面掃描與步驟重新開始">
+                <i class="fa-solid fa-trash-can"></i>
+                <span>一鍵清除</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-optimize-colors" title="執行全自動白平衡、CIEDE2000 全域分色與物理守恆糾錯">
+                <i class="fa-solid fa-brain"></i>
+                <span>智慧自動糾錯</span>
               </button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-net-solve">
                 <i class="fa-solid fa-wand-sparkles"></i>
@@ -692,10 +721,10 @@
             </div>
           </li>
           <li>
-            <i class="fa-solid fa-eye-dropper"></i>
+            <i class="fa-solid fa-brain"></i>
             <div>
-              <strong>光線校準與一鍵校色</strong>
-              <p>室內黃光容易造成紅橘或白黃混淆，掃描完六面系統會自動依據 6 個中心塊做「全域 54 格平衡校色」；也可使用「光線校準」精靈或直接點擊 2D 展開圖微調。</p>
+              <strong>全自動智慧分色與物理糾錯</strong>
+              <p>不需任何手動調色！掃描過程中系統會自動學習六面真實光學色並啟動自動白平衡，掃齊六面後更會以 CIEDE2000 全域最佳分色加上魔方物理守恆自動修補光影相近的誤判格；若需微調亦可直接點 2D 展開圖改色或一鍵清除。</p>
             </div>
           </li>
           <li>
