@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MotionRubiksCubeShen</title>
+  <meta name="description" content="MotionRubiksCubeShen 體感辨識魔術方塊教學指引系統：將魔方置於鏡頭前即時辨識色塊，透過 AR 動態箭頭、3D 動畫與語音逐步引導還原。">
+
+  <!-- 字體：繁體中文 Noto Sans TC + 魔方符號用 Orbitron & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+
+  <!-- 全站統一使用 Font Awesome 6 圖示庫 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 背景霓虹科技光暈層 -->
+  <div class="bg-ambient" aria-hidden="true">
+    <span class="bg-orb orb-1"></span>
+    <span class="bg-orb orb-2"></span>
+    <span class="bg-orb orb-3"></span>
+    <div class="bg-grid"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 頁首導覽列 -->
+  <!-- ===================================================================== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <i class="fa-solid fa-cubes"></i>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">MotionRubiksCubeShen</h1>
+          <p class="brand-subtitle">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            體感辨識魔術方塊教學指引系統
+          </p>
+        </div>
+      </div>
+
+      <nav class="mode-switcher" aria-label="主要模式切換">
+        <button type="button" class="mode-btn is-active" data-mode="scan" id="nav-mode-scan">
+          <i class="fa-solid fa-camera"></i>
+          <span>六面掃描指引</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="instant" id="nav-mode-instant">
+          <i class="fa-solid fa-bolt"></i>
+          <span>即時單面辨識</span>
+        </button>
+        <button type="button" class="mode-btn" data-mode="learn" id="nav-mode-learn">
+          <i class="fa-solid fa-graduation-cap"></i>
+          <span>七步公式教學</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-pill-btn is-on" id="btn-voice-toggle" title="開啟或關閉語音指引">
+          <i class="fa-solid fa-volume-high"></i>
+          <span class="btn-label">語音</span>
+        </button>
+        <button type="button" class="icon-pill-btn is-on" id="btn-sfx-toggle" title="開啟或關閉提示音效">
+          <i class="fa-solid fa-music"></i>
+          <span class="btn-label">音效</span>
+        </button>
+        <button type="button" class="icon-pill-btn" id="btn-help-open" title="操作教學與手勢說明">
+          <i class="fa-solid fa-circle-question"></i>
+          <span class="btn-label">說明</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 主內容工作區 -->
+  <!-- ===================================================================== -->
+  <main class="main-container">
+    <!-- 頂部快速狀態流程條 -->
+    <section class="workflow-strip" aria-label="體感指引流程進度">
+      <div class="workflow-step is-active" id="wf-step-1">
+        <span class="wf-icon"><i class="fa-solid fa-video"></i></span>
+        <div class="wf-text">
+          <strong>1. 啟動鏡頭</strong>
+          <small>實景鏡頭或虛擬體驗</small>
+        </div>
+      </div>
+      <span class="wf-arrow" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+      <div class="workflow-step" id="wf-step-2">
+        <span class="wf-icon"><i class="fa-solid fa-qrcode"></i></span>
+        <div class="wf-text">
+          <strong>2. 對準辨識</strong>
+          <small>穩定 0.5 秒自動鎖定</small>
+        </div>
+      </div>
+      <span class="wf-arrow" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+      <div class="workflow-step" id="wf-step-3">
+        <span class="wf-icon"><i class="fa-solid fa-microchip"></i></span>
+        <div class="wf-text">
+          <strong>3. 智能解算</strong>
+          <small>七步層先法步驟產生</small>
+        </div>
+      </div>
+      <span class="wf-arrow" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+      <div class="workflow-step" id="wf-step-4">
+        <span class="wf-icon"><i class="fa-solid fa-hand-sparkles"></i></span>
+        <div class="wf-text">
+          <strong>4. 體感跟轉</strong>
+          <small>AR 箭頭引導自動過關</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- 核心雙欄工作區（RWD：手機自動垂直堆疊且鏡頭優先） -->
+    <div class="workspace-grid">
+      <!-- ==================== 左欄：鏡頭 AR 辨識主舞台 ==================== -->
+      <section class="panel camera-panel" aria-label="AR 體感鏡頭辨識視窗">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <i class="fa-solid fa-eye panel-icon"></i>
+            <h2>AR 體感辨識鏡頭</h2>
+            <span class="status-badge is-idle" id="cam-status-badge">
+              <i class="fa-solid fa-circle"></i>
+              <span id="cam-status-text">待啟動</span>
+            </span>
+          </div>
+          <div class="panel-meta">
+            <span class="meta-chip" id="hud-fps-chip">
+              <i class="fa-solid fa-gauge-high"></i>
+              <span id="hud-fps-val">-- FPS</span>
+            </span>
+            <span class="meta-chip" id="hud-motion-chip">
+              <i class="fa-solid fa-wave-square"></i>
+              <span id="hud-motion-val">待機</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 鏡頭視窗容器 -->
+        <div class="camera-stage" id="camera-stage">
+          <video id="camera-video" playsinline muted autoplay></video>
+          <canvas id="camera-overlay"></canvas>
+
+          <!-- 尚未啟動鏡頭時的歡迎覆蓋層 -->
+          <div class="camera-placeholder" id="camera-placeholder">
+            <div class="placeholder-icon">
+              <i class="fa-solid fa-cube"></i>
+            </div>
+            <h3>將魔方拿到鏡頭前，立刻開始辨識</h3>
+            <p>開啟鏡頭對準魔方即可即時識別色塊，並透過 AR 流光箭頭與 3D 魔方手把手引導你還原。</p>
+            <div class="placeholder-actions">
+              <button type="button" class="btn btn-primary btn-lg" id="btn-start-camera">
+                <i class="fa-solid fa-video"></i>
+                <span>啟動體感鏡頭</span>
+              </button>
+              <button type="button" class="btn btn-accent btn-lg" id="btn-start-virtual">
+                <i class="fa-solid fa-vr-cardboard"></i>
+                <span>虛擬鏡頭體驗</span>
+              </button>
+            </div>
+            <p class="placeholder-note">
+              <i class="fa-solid fa-shield-halved"></i>
+              所有影像分析皆於本機瀏覽器即時運算，絕不上傳任何畫面。
+            </p>
+          </div>
+
+          <!-- 左上角：掃描/指引動態提示條 -->
+          <div class="stage-floating-top" id="stage-floating-top" hidden>
+            <span class="floating-pill" id="stage-mode-pill">
+              <i class="fa-solid fa-crosshairs"></i>
+              <span id="stage-mode-label">掃描模式</span>
+            </span>
+            <span class="floating-pill pill-virtual" id="virtual-badge" hidden>
+              <i class="fa-solid fa-vr-cardboard"></i>
+              <span>虛擬模擬鏡頭中</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 鏡頭下方主控制工具列 -->
+        <div class="camera-controls">
+          <div class="control-row-primary">
+            <button type="button" class="btn btn-primary" id="btn-toggle-cam">
+              <i class="fa-solid fa-video"></i>
+              <span>開啟鏡頭</span>
+            </button>
+            <button type="button" class="btn btn-success" id="btn-capture-face" disabled>
+              <i class="fa-solid fa-crosshairs"></i>
+              <span>立即鎖定此面</span>
+            </button>
+            <button type="button" class="btn btn-accent" id="btn-virtual-toggle">
+              <i class="fa-solid fa-vr-cardboard"></i>
+              <span>虛擬體驗</span>
+            </button>
+            <button type="button" class="btn btn-ghost" id="btn-virtual-action" hidden>
+              <i class="fa-solid fa-hand-pointer"></i>
+              <span id="btn-virtual-action-text">模擬轉動此步</span>
+            </button>
+          </div>
+
+          <div class="control-row-secondary">
+            <button type="button" class="tool-chip" id="btn-switch-cam" title="切換前/後鏡頭" disabled>
+              <i class="fa-solid fa-camera-rotate"></i>
+              <span>切換鏡頭</span>
+            </button>
+            <button type="button" class="tool-chip is-active" id="btn-mirror-toggle" title="鏡像翻轉畫面">
+              <i class="fa-solid fa-left-right"></i>
+              <span>鏡像</span>
+            </button>
+            <button type="button" class="tool-chip is-active" id="btn-autolock-toggle" title="魔方對準穩定後自動鎖定辨識">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>自動鎖定</span>
+            </button>
+            <button type="button" class="tool-chip is-active" id="btn-motion-advance-toggle" title="體感偵測轉動完成後自動前進下一步">
+              <i class="fa-solid fa-hand-sparkles"></i>
+              <span>體感自動下一步</span>
+            </button>
+            <button type="button" class="tool-chip" id="btn-calibrate-toggle" title="針對目前室內燈光校準六色">
+              <i class="fa-solid fa-eye-dropper"></i>
+              <span>光線校準</span>
+            </button>
+            <label class="slider-chip" for="range-box-scale" title="調整鏡頭 3x3 掃描框大小">
+              <i class="fa-solid fa-expand"></i>
+              <input type="range" id="range-box-scale" min="38" max="76" value="56">
+            </label>
+          </div>
+        </div>
+
+        <!-- 光線六色快速校準面板（點擊光線校準展開） -->
+        <div class="calibration-drawer" id="calibration-drawer" hidden>
+          <div class="drawer-header">
+            <div>
+              <h4><i class="fa-solid fa-eye-dropper"></i> 室內光線六色校準精靈</h4>
+              <p>先選擇一個顏色，將魔方對應顏色的中心塊對準鏡頭「正中央格」，按下「取樣」即可精準適配當前燈光！</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-calib-reset">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>恢復預設色表</span>
+            </button>
+          </div>
+          <div class="calib-color-grid" id="calib-color-grid"></div>
+          <div class="calib-actions">
+            <button type="button" class="btn btn-warning btn-sm" id="btn-calib-sample">
+              <i class="fa-solid fa-bullseye"></i>
+              <span>取樣中央格為此色</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-calib-done">
+              <i class="fa-solid fa-check"></i>
+              <span>完成校準</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 即時單面辨識與狀態分析卡 -->
+        <div class="instant-analysis-card" id="instant-analysis-card">
+          <div class="instant-mini-grid" id="instant-mini-grid" aria-label="即時偵測到的九宮格色塊">
+            <!-- JS 動態生成 9 格 -->
+          </div>
+          <div class="instant-info">
+            <div class="instant-head">
+              <span class="instant-tag" id="instant-face-tag">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                等待辨識畫面
+              </span>
+              <span class="instant-pattern" id="instant-pattern-name">請開啟鏡頭或虛擬體驗</span>
+            </div>
+            <p class="instant-tip" id="instant-tip-text">
+              將魔方任意一面置於 3×3 掃描框中央，系統會即時顯示色塊、辨識圖案（如十字、小魚、拐角），並依序引導你完成六面掃描與還原！
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 右欄：3D 魔方、指引教練與展開圖 ==================== -->
+      <aside class="side-column">
+        <!-- 1. 互動 3D 魔方預覽面板 -->
+        <section class="panel cube3d-panel" aria-label="互動 3D 魔方同步視窗">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <i class="fa-solid fa-cube panel-icon"></i>
+              <h2>3D 同步魔方教練</h2>
+            </div>
+            <div class="cube3d-tools">
+              <button type="button" class="mini-icon-btn" id="btn-3d-front" title="回到標準正面視角">
+                <i class="fa-solid fa-compass"></i>
+              </button>
+              <button type="button" class="mini-icon-btn" id="btn-3d-back" title="檢視背面角度">
+                <i class="fa-solid fa-arrows-rotate"></i>
+              </button>
+              <button type="button" class="mini-icon-btn" id="btn-scramble-demo" title="隨機打亂一顆魔方並計算指引">
+                <i class="fa-solid fa-shuffle"></i>
+              </button>
+              <button type="button" class="mini-icon-btn" id="btn-reset-cube" title="重置為已還原狀態">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="cube3d-stage">
+            <canvas id="cube-3d-canvas"></canvas>
+            <div class="cube3d-hint">
+              <i class="fa-solid fa-up-down-left-right"></i>
+              <span>可拖曳 360° 旋轉檢視</span>
+            </div>
+            <div class="cube3d-progress-badge" id="cube-match-badge">
+              <i class="fa-solid fa-check-double"></i>
+              <span id="cube-match-text">已還原 54/54</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 動態轉動指引教練卡片（Step-by-Step Coach） -->
+        <section class="panel coach-panel" aria-label="逐步轉動指引卡片">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <i class="fa-solid fa-route panel-icon"></i>
+              <h2>轉動步驟指引</h2>
+            </div>
+            <span class="step-counter-pill" id="step-counter-pill">
+              <i class="fa-solid fa-list-ol"></i>
+              <span id="step-counter-text">尚未解算</span>
+            </span>
+          </div>
+
+          <!-- 尚未解算時的快速引導畫面 -->
+          <div class="coach-empty" id="coach-empty">
+            <div class="coach-empty-icon">
+              <i class="fa-solid fa-robot"></i>
+            </div>
+            <p id="coach-empty-msg">完成六面掃描（或點擊上方「<i class="fa-solid fa-shuffle"></i> 隨機打亂範例」），系統將在毫秒內為你規劃逐步還原動畫與 AR 體感指引！</p>
+            <div class="coach-empty-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-solve-now">
+                <i class="fa-solid fa-play"></i>
+                <span>開始智能解算</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-quick-demo-solve">
+                <i class="fa-solid fa-bolt"></i>
+                <span>載入打亂範例體驗</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 已解算：超清晰大字體單步引導卡片 -->
+          <div class="coach-active" id="coach-active" hidden>
+            <div class="stage-meta-row">
+              <span class="stage-badge" id="coach-stage-badge">
+                <i class="fa-solid fa-layer-group"></i>
+                <span id="coach-stage-name">階段 1</span>
+              </span>
+              <span class="formula-badge" id="coach-formula-name">公式說明</span>
+            </div>
+
+            <div class="move-hero-card">
+              <div class="move-symbol-box" id="coach-move-symbol">R</div>
+              <div class="move-direction-icon" id="coach-move-icon">
+                <i class="fa-solid fa-arrow-up"></i>
+              </div>
+              <div class="move-desc-box">
+                <h3 id="coach-move-title">右層向上推轉 90°</h3>
+                <p id="coach-move-detail">右手握住右側一層，由前方向上推轉 90 度</p>
+              </div>
+            </div>
+
+            <!-- 進度條 -->
+            <div class="solution-progress-wrap">
+              <div class="solution-progress-bar">
+                <div class="solution-progress-fill" id="solution-progress-fill" style="width: 0%"></div>
+              </div>
+              <div class="solution-progress-meta">
+                <span id="solution-stage-tip"><i class="fa-solid fa-lightbulb"></i> 提示內容</span>
+                <span id="solution-percent">0%</span>
+              </div>
+            </div>
+
+            <!-- 步驟播放控制鈕 -->
+            <div class="coach-controls">
+              <button type="button" class="btn btn-ghost btn-icon-text" id="btn-step-prev" title="上一步">
+                <i class="fa-solid fa-backward-step"></i>
+                <span>上一步</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-icon-text" id="btn-step-replay" title="重播目前 3D 動畫與語音">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>重播</span>
+              </button>
+              <button type="button" class="btn btn-accent btn-icon-text" id="btn-step-autoplay" title="自動依序播放步驟">
+                <i class="fa-solid fa-play"></i>
+                <span>自動播放</span>
+              </button>
+              <button type="button" class="btn btn-success btn-icon-text" id="btn-step-next" title="執行並前進下一步">
+                <span>下一步</span>
+                <i class="fa-solid fa-forward-step"></i>
+              </button>
+            </div>
+
+            <!-- 步驟膠囊清單（點擊跳步） -->
+            <div class="steps-timeline" id="steps-timeline" aria-label="所有還原步驟清單"></div>
+          </div>
+        </section>
+
+        <!-- 3. 六面掃描進度 & 2D 展開圖手動微調面板 -->
+        <section class="panel net-panel" aria-label="六面掃描狀態與 2D 展開圖微調">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <i class="fa-solid fa-table-cells panel-icon"></i>
+              <h2>六面掃描與展開圖微調</h2>
+            </div>
+            <span class="scan-progress-pill" id="scan-count-pill">
+              <i class="fa-solid fa-circle-check"></i>
+              <span id="scan-count-text">已掃描 0/6 面</span>
+            </span>
+          </div>
+
+          <!-- 六面掃描切換按鈕 -->
+          <div class="face-scan-tabs" id="face-scan-tabs">
+            <!-- JS 動態生成 6 個面的掃描鈕 -->
+          </div>
+
+          <!-- 手動塗色調色盤（防光偏反光一鍵微調） -->
+          <div class="palette-bar">
+            <span class="palette-label"><i class="fa-solid fa-paintbrush"></i> 點選顏色修正展開圖：</span>
+            <div class="palette-swatches" id="palette-swatches"></div>
+          </div>
+
+          <!-- 2D 標準魔方十字展開圖 -->
+          <div class="cube-net-container" id="cube-net-container" aria-label="魔方 54 格 2D 展開圖"></div>
+
+          <!-- 展開圖驗證與一鍵操作 -->
+          <div class="net-footer">
+            <div class="validation-status" id="net-validation-msg">
+              <i class="fa-solid fa-circle-info"></i>
+              <span>點擊上方任一面進行鏡頭掃描，或直接塗色修改貼紙</span>
+            </div>
+            <div class="net-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-optimize-colors" title="根據六面中心塊自動平衡校正 54 格色偏">
+                <i class="fa-solid fa-sliders"></i>
+                <span>自動校色</span>
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-net-solve">
+                <i class="fa-solid fa-wand-sparkles"></i>
+                <span>立即解算指引</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 延伸區：魔方符號速查與七步層先法互動教學圖鑑 -->
+    <!-- ===================================================================== -->
+    <section class="panel tutorial-section" id="tutorial-section" aria-label="魔方符號速查與七步教學圖鑑">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <i class="fa-solid fa-book-open panel-icon"></i>
+          <h2>新手七步層先法互動教學圖鑑</h2>
+        </div>
+        <span class="meta-chip">
+          <i class="fa-solid fa-hand-pointer"></i>
+          點擊公式按鈕立即於 3D 魔方演示
+        </span>
+      </div>
+
+      <!-- 魔方轉動基礎符號速查 -->
+      <div class="notation-strip">
+        <div class="notation-card" data-demo-move="R">
+          <span class="not-code">R / R'</span>
+          <span class="not-icon"><i class="fa-solid fa-arrows-up-down"></i></span>
+          <strong>右層上下</strong>
+          <small>R 上推 · R' 下拉</small>
+        </div>
+        <div class="notation-card" data-demo-move="L">
+          <span class="not-code">L / L'</span>
+          <span class="not-icon"><i class="fa-solid fa-arrows-up-down"></i></span>
+          <strong>左層上下</strong>
+          <small>L 下拉 · L' 上推</small>
+        </div>
+        <div class="notation-card" data-demo-move="U">
+          <span class="not-code">U / U'</span>
+          <span class="not-icon"><i class="fa-solid fa-arrows-left-right"></i></span>
+          <strong>頂層左右</strong>
+          <small>U 左撥 · U' 右撥</small>
+        </div>
+        <div class="notation-card" data-demo-move="D">
+          <span class="not-code">D / D'</span>
+          <span class="not-icon"><i class="fa-solid fa-arrows-left-right"></i></span>
+          <strong>底層左右</strong>
+          <small>D 右撥 · D' 左撥</small>
+        </div>
+        <div class="notation-card" data-demo-move="F">
+          <span class="not-code">F / F'</span>
+          <span class="not-icon"><i class="fa-solid fa-rotate-right"></i></span>
+          <strong>前面旋轉</strong>
+          <small>F 順時針 · F' 逆時針</small>
+        </div>
+        <div class="notation-card" data-demo-move="B">
+          <span class="not-code">B / B'</span>
+          <span class="not-icon"><i class="fa-solid fa-rotate-left"></i></span>
+          <strong>背面旋轉</strong>
+          <small>加「2」代表轉 180°</small>
+        </div>
+      </div>
+
+      <!-- 七步教學公式卡 -->
+      <div class="tutorial-grid" id="tutorial-grid">
+        <article class="tut-card">
+          <div class="tut-head">
+            <span class="tut-num"><i class="fa-solid fa-1"></i></span>
+            <h3>白色底層十字</h3>
+          </div>
+          <p>先找四個白色邊塊，對準側面中心色後翻至白色底層，形成完美十字。</p>
+          <div class="tut-formula">
+            <code>F2 / U' R' F R</code>
+            <button type="button" class="btn btn-xs btn-accent" data-demo-alg="U' R' F R">
+              <i class="fa-solid fa-play"></i> 演示
+            </button>
+          </div>
+        </article>
+
+        <article class="tut-card">
+          <div class="tut-head">
+            <span class="tut-num"><i class="fa-solid fa-2"></i></span>
+            <h3>底層白色四角（右手公式）</h3>
+          </div>
+          <p>把白角移到目標角落正上方，反覆做「上勾下回」直到白色歸位。</p>
+          <div class="tut-formula">
+            <code>R U R' U'</code>
+            <button type="button" class="btn btn-xs btn-accent" data-demo-alg="R U R' U'">
+              <i class="fa-solid fa-play"></i> 演示
+            </button>
+          </div>
+        </article>
+
+        <article class="tut-card">
+          <div class="tut-head">
+            <span class="tut-num"><i class="fa-solid fa-3"></i></span>
+            <h3>第二層邊塊歸位</h3>
+          </div>
+          <p>側面中心對齊後，看頂色要去右邊或左邊，口訣「遠離、上勾下、前翻回」。</p>
+          <div class="tut-formula">
+            <code>U R U' R' U' F' U F</code>
+            <button type="button" class="btn btn-xs btn-accent" data-demo-alg="U R U' R' U' F' U F">
+              <i class="fa-solid fa-play"></i> 演示
+            </button>
+          </div>
+        </article>
+
+        <article class="tut-card">
+          <div class="tut-head">
+            <span class="tut-num"><i class="fa-solid fa-4"></i></span>
+            <h3>頂層黃色十字</h3>
+          </div>
+          <p>點形 → 拐角（擺 9 點與 12 點）→ 一字橫線 → 黃十字！只需記一組公式。</p>
+          <div class="tut-formula">
+            <code>F R U R' U' F'</code>
+            <button type="button" class="btn btn-xs btn-accent" data-demo-alg="F R U R' U' F'">
+              <i class="fa-solid fa-play"></i> 演示
+            </button>
+          </div>
+        </article>
+
+        <article class="tut-card">
+          <div class="tut-head">
+            <span class="tut-num"><i class="fa-solid fa-5"></i></span>
+            <h3>黃色整面翻正（小魚公式）</h3>
+          </div>
+          <p>經典 Sune 小魚公式「下勾上勾下勾勾上」的右手版，連做 1~3 次全黃！</p>
+          <div class="tut-formula">
+            <code>R U R' U R U2 R'</code>
+            <button type="button" class="btn btn-xs btn-accent" data-demo-alg="R U R' U R U2 R'">
+              <i class="fa-solid fa-play"></i> 演示
+            </button>
+          </div>
+        </article>
+
+        <article class="tut-card">
+          <div class="tut-head">
+            <span class="tut-num"><i class="fa-solid fa-6"></i></span>
+            <h3>黃層角塊歸位（大眼睛）</h3>
+          </div>
+          <p>找到一側兩個同色角塊放左邊，執行 T-Perm 即可一次讓四角順序全部正確。</p>
+          <div class="tut-formula">
+            <code>R U R' U' R' F R2 U' R' U' R U R' F'</code>
+            <button type="button" class="btn btn-xs btn-accent" data-demo-alg="R U R' U' R' F R2 U' R' U' R U R' F'">
+              <i class="fa-solid fa-play"></i> 演示
+            </button>
+          </div>
+        </article>
+
+        <article class="tut-card tut-card-wide">
+          <div class="tut-head">
+            <span class="tut-num"><i class="fa-solid fa-7"></i></span>
+            <h3>最後三邊輪換・完美還原</h3>
+          </div>
+          <p>把已整面同色的那一面放到背面，依剩下三邊要往右或往左輪換，執行 Ua 或 Ub 公式即宣告大功告成！</p>
+          <div class="tut-formula-row">
+            <div class="tut-formula">
+              <code>Ua: R U' R U R U R U' R' U' R2</code>
+              <button type="button" class="btn btn-xs btn-accent" data-demo-alg="R U' R U R U R U' R' U' R2">
+                <i class="fa-solid fa-play"></i> 演示 Ua
+              </button>
+            </div>
+            <div class="tut-formula">
+              <code>Ub: R2 U R U R' U' R' U' R' U R'</code>
+              <button type="button" class="btn btn-xs btn-accent" data-demo-alg="R2 U R U R' U' R' U' R' U R'">
+                <i class="fa-solid fa-play"></i> 演示 Ub
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 頁尾：上方 FB 粉絲專頁 ICON 快樂鯉魚秋老虎，下方版權宣告 -->
+  <!-- ===================================================================== -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-social">
+        <a
+          href="https://www.facebook.com/happyliyuchilltiger/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="fb-fanpage-link"
+          aria-label="前往 快樂鯉魚秋老虎 Facebook 粉絲專頁"
+        >
+          <i class="fa-brands fa-facebook fb-icon"></i>
+          <span>快樂鯉魚秋老虎</span>
+          <i class="fa-solid fa-arrow-up-right-from-square fb-ext-icon"></i>
+        </a>
+      </div>
+      <p class="footer-copyright">Copyright © Liyuchiutiger Gongminshen</p>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- 網頁左下角吉祥物（懸停霓虹彩色發光抖動、可自由拖曳至畫面任意處） -->
+  <!-- ===================================================================== -->
+  <div
+    id="mascot-widget"
+    class="mascot-widget"
+    role="button"
+    tabindex="0"
+    aria-label="LiyuChillGuy 吉祥物，可拖曳移動至任何地方，點擊獲得提示，雙擊歸位"
+    title="按住拖曳可移動至任何地方｜點擊看小秘訣｜雙擊回左下角"
+  >
+    <div class="mascot-bubble" role="status" aria-live="polite">
+      <div class="mascot-bubble-head">
+        <span><i class="fa-solid fa-wand-magic-sparkles"></i> 快樂鯉魚秋老虎教練</span>
+        <button type="button" class="mascot-bubble-close" aria-label="關閉提示氣泡">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="mascot-bubble-text"></p>
+    </div>
+    <div class="mascot-avatar-wrap">
+      <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy 吉祥物" class="mascot-img" draggable="false">
+      <span class="mascot-drag-badge" aria-hidden="true">
+        <i class="fa-solid fa-up-down-left-right"></i>
+      </span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 操作說明彈窗 -->
+  <!-- ===================================================================== -->
+  <div class="modal-backdrop" id="help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="help-modal-title"><i class="fa-solid fa-circle-question"></i> MotionRubiksCubeShen 體感辨識魔術方塊教學指引系統使用指南</h3>
+        <button type="button" class="modal-close" id="btn-help-close" aria-label="關閉說明視窗">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <ol class="help-list">
+          <li>
+            <i class="fa-solid fa-video"></i>
+            <div>
+              <strong>步驟一：啟動鏡頭對準魔方</strong>
+              <p>點擊「啟動體感鏡頭」，拿著魔方對準畫面中央的 3×3 AR 掃描格網（可使用滑桿調整框的大小以貼合魔方）。若手邊沒有魔方，也可點「虛擬鏡頭體驗」完整測試！</p>
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-qrcode"></i>
+            <div>
+              <strong>步驟二：依序掃描六個面（標準白頂綠前）</strong>
+              <p>先以<strong>綠色中心面朝前、白色朝上</strong>掃描前面，再依螢幕提示依序轉動掃描右（紅）、背（藍）、左（橘）、頂（白）、底（黃）。對準中心塊停穩約 0.5 秒即會「叮」一聲自動鎖定！</p>
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-eye-dropper"></i>
+            <div>
+              <strong>光線校準與一鍵校色</strong>
+              <p>室內黃光容易造成紅橘或白黃混淆，掃描完六面系統會自動依據 6 個中心塊做「全域 54 格平衡校色」；也可使用「光線校準」精靈或直接點擊 2D 展開圖微調。</p>
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-hand-sparkles"></i>
+            <div>
+              <strong>步驟三：跟著 AR 箭頭體感還原</strong>
+              <p>解算完成後，鏡頭會直接疊加發光 AR 箭頭並搭配語音與 3D 動畫引導你怎麼轉！當鏡頭偵測到你完成該步驟的轉動配色時，會自動「叮咚」跳至下一步！</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btn-help-ok">
+          <i class="fa-solid fa-check"></i>
+          <span>我知道了，馬上開始</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量通知 Toast 容器 -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- 模組腳本載入（純原生前端，零建置相依） -->
+  <script src="js/cube-engine.js"></script>
+  <script src="js/cube-solver.js"></script>
+  <script src="js/cube-3d.js"></script>
+  <script src="js/vision.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/mascot.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
